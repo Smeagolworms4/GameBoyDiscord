@@ -1,0 +1,220 @@
+<html>
+	<head>
+		
+	    <meta charset="utf8"/>
+		<title>Discord Gameboy</title>
+		<link rel="stylesheet" href="./styles.css" type="text/css"/>
+		
+	</head>
+	<body>
+		
+		
+		<div class="canvas-container"><canvas id="canvas">Your browser does not seem to support canvas.</canvas></div>
+		
+		<p>
+			<input type="file" id="file"/>
+		</p>
+		
+		<script src="https://code.jquery.com/jquery-3.3.1.js" ></script>
+		<script type="text/javascript" src="./gameboy.js/dist/gameboy.js"></script>
+		<script type="text/javascript" src="./bundle.js"></script>
+		
+		<script type="text/javascript">
+			var opts = {
+			    romReaders: [
+			        new GameboyJS.RomFileReader(),
+			    ],
+			    zoom: 3,
+			    
+			};
+			
+			var canvas  = document.getElementById('canvas');
+
+			
+			var gb = new GameboyJS.Gameboy(canvas, opts);
+			gb.setSoundEnabled(true);
+			gb.setScreenZoom(3);
+			
+			
+			const client = new Discord.Client();
+			client.on('ready', () => {
+			  console.log(`Logged in as ${client.user.tag}!`);
+			});
+			
+			var lastMessage = null;
+			
+			const keyByReact = function(reac, user) {
+				if (client.user.id != user.id && lastMessage) {
+					if (reac.message.id = lastMessage.id) {
+						switch(reac.emoji.name) {
+							case "⬅"     : button('LEFT'  , lastMessage, true); break;
+							case "⬆"     : button('UP'    , lastMessage, true); break;
+							case "⬇"     : button('DOWN'  , lastMessage, true); break;
+							case "➡"     : button('RIGHT' , lastMessage, true); break;
+							case "🅰"    : button('A'     , lastMessage, true); break;
+							case "🅱"    : button('B'     , lastMessage, true); break;
+							case "start" : button('START' , lastMessage, true); break;
+							case "select": button('SELECT', lastMessage, true); break;
+						}
+					}					
+				}
+			};
+			
+			client.on('messageReactionAdd', (reac, user) => {
+				keyByReact(reac, user);
+			});
+			
+			client.on('messageReactionRemove', (reac, user) => {
+				keyByReact(reac, user);
+			});
+			
+			client.on('message', msg => {
+			  
+				var commands = msg.content.split(' ')
+					.map(function (str) {
+						return str.trim();
+					})
+					.filter(function (str) {
+						return !!str;
+					})
+				;
+				
+				if (commands.length) {
+					
+					let prefix = commands.shift();
+					if (prefix == '!pk') {
+						actions(msg, commands);
+					}
+					
+				}
+			  
+			});
+			
+			
+			var sendImg = function(msg, text, refresh) {
+				
+				//const attachment = new Discord.MessageAttachment('https://i.imgur.com/w3duR07.png');
+				// Send the attachment in the message channel with a content
+				//message.channel.send(`${message.author},`, attachment);
+				//return;
+				
+				const base64Img = canvas.toDataURL('png');
+				
+				$.ajax({
+					url: 'http://exemple.com.com/push.php',
+					method: 'POST',
+					data: {
+				    	base64: canvas.toDataURL('png')
+					}
+				})
+					.then(function(img) {
+						console.log('SEND img');
+						
+						
+						//const imageStream = new window.Buffer(base64Img, 'base64');
+        				//const attachment = new Discord.Attachment(imageStream);
+        				text = (text ? text : '_');
+						var final = (text ? text : '')+' - http://exemple.com.com/'+img;
+						
+						console.log(img);
+						
+						if (refresh) {
+							lastMessage.edit(final);
+						} else {
+							//const attachment = new Discord.MessageAttachment('https://i.imgur.com/w3duR07.png');
+							// Send the attachment in the message channel
+							//msg.channel.send(final);
+							//return;
+							//console.log(base64Img);
+							msg.channel.send(final)
+							/*msg.channel.send(text, {
+								file: 'http://www.smeagol-mods.com/reduce/'+img
+							})*/
+								.then(function (message) {
+									
+									lastMessage = message;
+									
+									var lr, rr, tr, dr, ar, br, sr, zr;
+									
+									Promise.resolve()
+										.then( () => message.react("⬅")                 ).then(r => lr = r)
+										.then( () => message.react("⬆")                 ).then(r => tr = r)
+										.then( () => message.react("⬇")                 ).then(r => br = r)
+										.then( () => message.react("➡")                 ).then(r => rr = r)
+										.then( () => message.react("🅰")                ).then(r => ar = r)
+										.then( () => message.react("🅱")                ).then(r => br = r)                      
+										.then( () => message.react("654112677425184791")).then(r => sr = r)
+										.then( () => message.react("654112730642645022")).then(r => zr = r)
+									;
+								})
+							;
+						}
+					})
+				;
+			};
+			
+			var button = function(key, msg, refresh) {
+				
+				console.log('Key:', key);
+				
+				gb.input.pressKey(key); 
+				setTimeout(function() { 
+					gb.input.releaseKey(key);
+					
+					setTimeout(function() {				
+						sendImg(msg, 'key: '+key+' ', refresh);
+					}, 2000);
+					
+				}, 100);
+			};
+			
+			var actions = function (msg, commands) {
+				
+				
+				if (commands.length) {
+					let command = commands.shift().toLowerCase();
+					switch (command) {
+						case 'help'  :
+							msg.channel.send(
+								"\n"+
+								"```\n"+
+								"!pk          Retourne l'image de la gameboy\n"+
+								"!pk a        Touche a\n"+
+								"!pk b        Touche b\n"+
+								"!pk down     Touche down\n"+
+								"!pk up       Touche up\n"+
+								"!pk left     Touche left\n"+
+								"!pk right    Touche right\n"+
+								"!pk select   Touche select\n"+
+								"!pk start    Touche start\n"+
+								"```\n"
+							);
+						break;
+						case 'a'     : button('A'     , msg); break;
+						case 'b'     : button('B'     , msg); break;
+						case 'down'  : button('DOWN'  , msg); break;
+						case 'up'    : button('UP'    , msg); break;
+						case 'left'  : button('LEFT'  , msg); break;
+						case 'right' : button('RIGHT' , msg); break;
+						case 'select': button('SELECT', msg); break;
+						case 'start' : button('START' , msg); break;
+					}					
+				} else {
+					sendImg(msg);
+				}
+				
+				/*
+				msg.reply('Pong!', {
+					files: [
+						Buffer.from(canvas.toDataURL('png').substr('data:image/png;base64,'.length), 'base64')
+			   		]
+				});	
+				*/
+			};
+					
+			client.login('TOKEN');
+			
+		</script>
+		
+	</body>
+</html>
